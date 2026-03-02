@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Home - BattleX{% endblock %}
+{% block content %}
+
+<div class="card-panel">
+  <div class="h1">BattleX</div>
+  <div class="sub">Turn-based Card RPG • build de feitiços • efeitos de mapa</div>
+
+  <div style="height:14px"></div>
+
+  {% if user.is_authenticated %}
+    <a class="btn" href="/new/">Criar nova partida</a>
+  {% else %}
+    <a class="btn" href="/accounts/login/">Entrar</a>
+  {% endif %}
+</div>
+
+{% if user.is_authenticated %}
+  <div style="height:14px"></div>
+  <div class="card-panel">
+    <div class="h1" style="font-size:18px">Últimas partidas</div>
+    <div style="height:10px"></div>
+
+    {% if matches %}
+      <div style="display:grid; gap:10px;">
+        {% for m in matches %}
+          <a class="toast" href="/match/{{m.id}}/">
+            <b>Partida #{{m.id}}</b> — Turno {{m.turn}} • {{m.status}}
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="sub">Nenhuma partida ainda.</div>
+    {% endif %}
+  </div>
+{% endif %}
+
+{% endblock %}

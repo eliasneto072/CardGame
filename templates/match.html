@@ -1,0 +1,1096 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Batalha — {{ loadout.character.name }}</title>
+
+  <style>
+    :root{
+      --bg:#070a12;
+      --stroke: rgba(255,255,255,.08);
+      --text: rgba(255,255,255,.88);
+      --muted: rgba(255,255,255,.55);
+      --good: rgba(110,231,183,1);
+      --bad: rgba(248,113,113,1);
+      --mana: rgba(96,165,250,1);
+      --warn: rgba(251,191,36,1);
+      --accent: rgba(139,92,246,1);
+      --shadow: 0 18px 60px rgba(0,0,0,.55);
+      --r: 18px;
+      --glass: rgba(8, 12, 24, .78);
+      --glass2: rgba(8, 12, 24, .62);
+      --glass3: rgba(8, 12, 24, .55);
+      --drawerW: 360px;
+    }
+
+    *{ box-sizing:border-box; }
+
+    /* ===== BACKGROUND COM CROSSFADE (2 camadas) ===== */
+    body{
+      margin:0;
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      position: relative;
+      min-height: 100vh;
+      background: var(--bg);
+    }
+
+    body::before,
+    body::after{
+      content:"";
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background-position: center;
+      background-size: cover;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      will-change: opacity, transform;
+
+      transform: scale(1.03);
+      transition: opacity 450ms ease, transform 900ms ease;
+    }
+
+    body::before{
+      background-image: var(--bg_prev, none);
+      opacity: var(--prev_opacity, 0);
+    }
+
+    body::after{
+      background-image: var(--bg_cur, none);
+      opacity: 1;
+    }
+
+    body.bg-zoom::after{ transform: scale(1.00); }
+    body.bg-zoom::before{ transform: scale(1.05); }
+
+    @media (prefers-reduced-motion: reduce){
+      body::before, body::after{ transition: none; transform: none; }
+    }
+
+    /* ===== Film grain ===== */
+    .grain{
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: .10;
+      mix-blend-mode: overlay;
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");
+      background-size: 220px 220px;
+    }
+
+    /* ===== Layout geral ===== */
+    .wrap{ max-width:1180px; margin:22px auto; padding:0 16px 24px; }
+
+    .topbar{
+      display:flex; gap:14px; align-items:center; justify-content:space-between;
+      padding:14px 16px;
+      border:1px solid var(--stroke);
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+    }
+
+    .title{ display:flex; flex-direction:column; gap:4px; }
+    .title h1{ margin:0; font-size:16px; font-weight:650; }
+    .title .sub{ font-size:12px; color:var(--muted); display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+
+    .pill{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:6px 10px; border:1px solid var(--stroke);
+      border-radius:999px; background: rgba(255,255,255,.03);
+      color:var(--muted); font-size:12px; white-space:nowrap;
+    }
+    .dot{ width:8px; height:8px; border-radius:999px; background: var(--warn); }
+    .dot.ok{ background: var(--good); }
+    .dot.end{ background: var(--bad); }
+
+    .actions{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+
+    .btn{
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.03);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 12px;
+      cursor:pointer;
+      transition: .15s transform, .15s background, .15s border-color;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .btn:hover{ transform: translateY(-1px); background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); }
+    .btn.danger{ border-color: rgba(248,113,113,.35); background: rgba(248,113,113,.08); }
+    .btn.primary{ border-color: rgba(139,92,246,.40); background: rgba(139,92,246,.14); }
+
+    .layout{
+      display:flex;
+      gap:16px;
+      margin-top:16px;
+      align-items:stretch;
+    }
+    .main{
+      flex: 1 1 auto;
+      min-width: 0;
+      display:flex;
+      flex-direction:column;
+      gap: 16px;
+    }
+
+    .card{
+      border: 1px solid var(--stroke);
+      background: var(--glass);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .card-h{
+      padding:14px 16px;
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      border-bottom:1px solid var(--stroke);
+      background: rgba(0,0,0,.35);
+    }
+    .card-h h2{ margin:0; font-size:14px; font-weight:700; }
+    .card-h .small{ font-size:12px; color:var(--muted); display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+
+    .battle{ padding:14px 16px 16px; display:flex; flex-direction:column; gap:14px; }
+
+    .combatants{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    @media (max-width:720px){ .combatants{ grid-template-columns:1fr; } }
+
+    .fighter{
+      position: relative;
+      border:1px solid var(--stroke);
+      border-radius:16px;
+      background: var(--glass2);
+      padding:40px;
+      display:grid;
+      grid-template-columns:225px 1fr;
+      gap:14px;
+      align-items:center;
+      min-height:118px;
+    }
+
+    .avatar{
+      width:225px; height:225px; border-radius:16px; border:1px solid var(--stroke);
+      overflow:hidden; background: rgba(255,255,255,.04);
+      display:flex; align-items:center; justify-content:center;
+      color: var(--muted); font-weight:700; letter-spacing:.4px; text-transform:uppercase; font-size:12px;
+    }
+    .avatar img{ width:100%; height:100%; object-fit:cover; display:block; }
+
+    .meta{ display:flex; flex-direction:column; gap:8px; }
+    .name{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .name strong{ font-size:14px; }
+    .name span{ font-size:12px; color: var(--muted); }
+
+    .bars{ display:flex; flex-direction:column; gap:8px; }
+    .bar{ height:10px; border-radius:999px; background: rgba(255,255,255,.06); overflow:hidden; border:1px solid rgba(255,255,255,.08); }
+    .fill{ height:100%; width:0%; }
+    .fill.hp{ background: linear-gradient(90deg, rgba(110,231,183,1), rgba(16,185,129,1)); }
+    .fill.mana{ background: linear-gradient(90deg, rgba(96,165,250,1), rgba(59,130,246,1)); }
+
+    .stats{ display:flex; gap:10px; flex-wrap:wrap; color: var(--muted); font-size:12px; }
+    .stat{
+      padding:6px 10px;
+      border:1px solid var(--stroke);
+      border-radius:999px;
+      background: rgba(255,255,255,.03);
+      display:inline-flex;
+      gap:6px;
+      align-items:center;
+      white-space:nowrap;
+    }
+    .stat b{ color: var(--text); }
+
+    .logbox{
+      height: 150px;
+      overflow:auto;
+      padding:10px;
+      border-radius:16px;
+      border:1px solid var(--stroke);
+      background: rgba(0,0,0,.35);
+      font-size:12px;
+      color: rgba(255,255,255,.80);
+      line-height:1.45;
+    }
+    .logline{ padding:8px 10px; border-bottom:1px solid rgba(255,255,255,.06); color: rgba(255,255,255,.78); }
+    .logline:last-child{ border-bottom:none; }
+
+    /* ===== DRAWER (sidebar) ===== */
+    .fab{
+      position: fixed;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 60;
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(8,12,24,.70);
+      box-shadow: var(--shadow);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      cursor:pointer;
+      color: rgba(255,255,255,.90);
+      transition: .15s transform, .15s background, .15s border-color;
+      user-select:none;
+    }
+    .fab:hover{
+      transform: translateY(-50%) scale(1.02);
+      background: rgba(8,12,24,.82);
+      border-color: rgba(255,255,255,.22);
+    }
+
+    .drawer-overlay{
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.55);
+      backdrop-filter: blur(2px);
+      z-index: 80;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .2s ease;
+    }
+    .drawer{
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 100vh;
+      width: var(--drawerW);
+      max-width: 92vw;
+      z-index: 90;
+      transform: translateX(-105%);
+      transition: transform .22s ease;
+      border-right: 1px solid rgba(255,255,255,.10);
+      background: rgba(8,12,24,.92);
+      box-shadow: 24px 0 60px rgba(0,0,0,.55);
+      display:flex;
+      flex-direction:column;
+    }
+
+    body.drawer-open .drawer-overlay{
+      opacity: 1;
+      pointer-events: auto;
+    }
+    body.drawer-open .drawer{
+      transform: translateX(0);
+    }
+
+    .drawer-h{
+      padding: 14px 14px 12px;
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+    }
+    .drawer-h strong{
+      font-size: 13px;
+      letter-spacing:.2px;
+    }
+    .drawer-close{
+      width: 36px; height: 36px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      cursor:pointer;
+      color: rgba(255,255,255,.9);
+    }
+
+    .tabs{
+      display:flex;
+      gap:10px;
+      padding: 12px 14px;
+    }
+    .tab{
+      flex:1;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor:pointer;
+      color: rgba(255,255,255,.85);
+      font-weight: 700;
+      font-size: 12px;
+      transition:.15s background, .15s border-color, .15s transform;
+    }
+    .tab:hover{ transform: translateY(-1px); }
+    .tab.active{
+      border-color: rgba(139,92,246,.40);
+      background: rgba(139,92,246,.16);
+    }
+
+    .drawer-body{
+      padding: 12px 14px 16px;
+      overflow:auto;
+      flex:1;
+      display:flex;
+      flex-direction:column;
+      gap: 12px;
+    }
+
+    .choice{
+      border:1px solid rgba(255,255,255,.10);
+      border-radius:14px;
+      background: rgba(255,255,255,.06);
+      padding:10px;
+      cursor:pointer;
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      transition:.15s transform, .15s background, .15s border-color;
+      position:relative;
+      width:100%;
+      text-align:left;
+    }
+    .choice:hover{ transform: translateY(-1px); background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.16); }
+
+    .skill-icon{
+      width:44px; height:44px; border-radius:12px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      overflow:hidden;
+      display:flex; align-items:center; justify-content:center;
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 12px;
+      flex: 0 0 auto;
+    }
+    .skill-icon img{ width:100%; height:100%; object-fit:cover; display:block; }
+
+    .row{ display:flex; align-items:center; gap:10px; }
+    .row .meta2{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+    .row .meta2 strong{
+      font-size: 13px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .row .meta2 small{
+      color: var(--muted);
+      font-size: 11px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+
+    .cd{
+      position:absolute; top:10px; right:10px;
+      font-size:11px; padding:4px 8px; border-radius:999px;
+      border:1px solid rgba(110,231,183,.35);
+      background: rgba(110,231,183,.10);
+      color: rgba(110,231,183,.95);
+    }
+
+    .cd.stolen{
+      border-color: rgba(139,92,246,.45);
+      background: rgba(139,92,246,.16);
+      color: rgba(220,200,255,.95);
+    }
+
+    .spell-grid{ display:grid; grid-template-columns: 1fr; gap: 10px; }
+
+    .spell-btn{
+      border:1px solid rgba(255,255,255,.10);
+      border-radius:14px;
+      background: rgba(255,255,255,.06);
+      padding:10px;
+      cursor:pointer;
+      transition:.15s transform, .15s background, .15s border-color;
+      text-align:left;
+      display:flex;
+      gap:10px;
+      align-items:center;
+      width:100%;
+      position:relative;
+    }
+    .spell-btn:hover{
+      transform: translateY(-1px);
+      background: rgba(255,255,255,.08);
+      border-color: rgba(255,255,255,.16);
+    }
+
+    .spell-icon{
+      width:44px; height:44px; border-radius:12px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      overflow:hidden;
+      display:flex; align-items:center; justify-content:center;
+      color: var(--muted);
+      font-weight: 900;
+      font-size: 12px;
+      flex: 0 0 auto;
+    }
+    .spell-icon img{ width:100%; height:100%; object-fit:cover; display:block; }
+
+    .spell-info{
+      display:flex;
+      flex-direction:column;
+      gap:2px;
+      min-width:0;
+    }
+    .spell-info strong{
+      font-size: 13px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .spell-info small{
+      color: var(--muted);
+      font-size: 11px;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+
+    .mana-pill{
+      position:absolute;
+      top:10px;
+      right:10px;
+      font-size:11px;
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid rgba(96,165,250,.35);
+      background: rgba(96,165,250,.10);
+      color: rgba(96,165,250,.95);
+    }
+
+    .spell-disabled{
+      opacity:.45;
+      filter: grayscale(100%);
+      cursor: not-allowed !important;
+      transform:none !important;
+    }
+    .spell-disabled:hover{
+      transform:none !important;
+      background: rgba(255,255,255,.06) !important;
+      border-color: rgba(255,255,255,.10) !important;
+    }
+
+    .hint{ font-size:12px; color: var(--muted); display:flex; gap:8px; align-items:flex-start; margin-top:6px; }
+    .hint .i{
+      width:18px; height:18px; border-radius:999px; border:1px solid var(--stroke);
+      display:flex; align-items:center; justify-content:center;
+      font-size:12px; color: var(--muted);
+      flex:0 0 auto; margin-top:1px;
+    }
+
+    @media (max-width: 520px){
+      .fab{ left: 10px; width:44px; height:44px; }
+      .logbox{ height: 200px; }
+    }
+
+    @media (max-width: 520px){
+      .fighter{ grid-template-columns: 96px 1fr; padding: 18px; }
+      .avatar{ width: 96px; height: 96px; }
+    }
+
+    /* ===========================
+       HIT FEEDBACK (DANO/CURA/CRIT)
+       =========================== */
+
+    .fighter::after{
+      content:"";
+      position:absolute;
+      inset:-1px;
+      border-radius:16px;
+      pointer-events:none;
+      opacity:0;
+    }
+
+    @keyframes shake {
+      0%   { transform: translate3d(0,0,0); }
+      15%  { transform: translate3d(-6px, 0, 0); }
+      30%  { transform: translate3d(6px, 0, 0); }
+      45%  { transform: translate3d(-5px, 0, 0); }
+      60%  { transform: translate3d(5px, 0, 0); }
+      75%  { transform: translate3d(-3px, 0, 0); }
+      100% { transform: translate3d(0,0,0); }
+    }
+
+    @keyframes shake-crit {
+      0%   { transform: translate3d(0,0,0) rotate(0deg); }
+      12%  { transform: translate3d(-10px, -2px, 0) rotate(-0.4deg); }
+      24%  { transform: translate3d(10px, 2px, 0) rotate(0.4deg); }
+      36%  { transform: translate3d(-9px, 1px, 0) rotate(-0.3deg); }
+      48%  { transform: translate3d(9px, -1px, 0) rotate(0.3deg); }
+      60%  { transform: translate3d(-6px, 0px, 0) rotate(-0.2deg); }
+      72%  { transform: translate3d(6px, 0px, 0) rotate(0.2deg); }
+      100% { transform: translate3d(0,0,0) rotate(0deg); }
+    }
+
+    @keyframes flash-red {
+      0%   { opacity: 0; }
+      15%  { opacity: .55; }
+      55%  { opacity: .20; }
+      100% { opacity: 0; }
+    }
+    @keyframes flash-red-crit {
+      0%   { opacity: 0; }
+      12%  { opacity: .80; }
+      45%  { opacity: .30; }
+      100% { opacity: 0; }
+    }
+
+    @keyframes flash-blue {
+      0%   { opacity: 0; }
+      15%  { opacity: .45; }
+      55%  { opacity: .18; }
+      100% { opacity: 0; }
+    }
+
+    @keyframes flash-green {
+      0%   { opacity: 0; }
+      15%  { opacity: .45; }
+      55%  { opacity: .18; }
+      100% { opacity: 0; }
+    }
+
+    .fighter.hit{ animation: shake 420ms ease; }
+    .fighter.hit.crit{ animation: shake-crit 520ms ease; }
+
+    .fighter.hit.hit-player::after,
+    .fighter.hit.hit-bot::after{
+      background: radial-gradient(closest-side, rgba(248,113,113,.55), transparent 70%);
+      animation: flash-red 520ms ease;
+    }
+    .fighter.hit.crit::after{
+      background: radial-gradient(closest-side, rgba(248,113,113,.70), transparent 70%);
+      animation: flash-red-crit 620ms ease;
+    }
+
+    .fighter.hit.arcane::after{
+      background: radial-gradient(closest-side, rgba(96,165,250,.55), transparent 70%);
+      animation: flash-blue 520ms ease;
+    }
+
+    .fighter.heal{ animation: shake 300ms ease; }
+    .fighter.heal::after{
+      background: radial-gradient(closest-side, rgba(110,231,183,.55), transparent 70%);
+      animation: flash-green 520ms ease;
+    }
+
+    @media (prefers-reduced-motion: reduce){
+      .fighter.hit, .fighter.heal{ animation: none; }
+      .fighter.hit::after, .fighter.heal::after{ animation: none; }
+    }
+  </style>
+</head>
+
+{% with s=match.state %}
+<body class="map-{{ s.map.effect }}">
+
+  <div class="grain" aria-hidden="true"></div>
+
+  <button class="fab" id="openDrawer" title="Ações">☰</button>
+
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+
+  <aside class="drawer" id="drawer">
+    <div class="drawer-h">
+      <strong>Ações</strong>
+      <button class="drawer-close" id="closeDrawer" aria-label="Fechar">✕</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" id="tabAbilities" type="button">Habilidades</button>
+      <button class="tab" id="tabSpells" type="button">Feitiços</button>
+    </div>
+
+    <div class="drawer-body">
+      <div id="panelAbilities">
+        {% if match.status != "running" %}
+          <div class="hint"><div class="i">i</div><div>Partida encerrada.</div></div>
+        {% else %}
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+            <form method="post" action="{% url 'play_turn' match.id %}" style="margin:0; width:100%;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="attack">
+              <button class="btn primary" type="submit" style="width:100%;">Ataque básico</button>
+            </form>
+          </div>
+
+          {% if s.player.stolen_ability %}
+            <form method="post" action="{% url 'play_turn' match.id %}" style="margin:0 0 10px 0;">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="ability">
+              <input type="hidden" name="ability" value="{{ s.player.stolen_ability.code }}">
+              <button class="choice" type="submit" style="border-color: rgba(139,92,246,.35); background: rgba(139,92,246,.10);">
+                <div class="row">
+                  <div class="skill-icon" style="border-color: rgba(139,92,246,.35); background: rgba(139,92,246,.12);">
+                    ⚡
+                  </div>
+                  <div class="meta2">
+                    <strong>Habilidade roubada</strong>
+                    <small>#{{ s.player.stolen_ability.code }}</small>
+                  </div>
+                </div>
+                <div style="font-size:11px; color: var(--muted);">
+                  Duração: <b style="color:var(--text)">{{ s.player.stolen_ability.turns_left }}</b> turno(s)
+                </div>
+                <span class="cd stolen">{{ s.player.stolen_ability.turns_left }}T</span>
+              </button>
+            </form>
+          {% endif %}
+
+          <div style="display:grid; grid-template-columns:1fr; gap:10px;">
+            {% for a in abilities_db %}
+              <form method="post" action="{% url 'play_turn' match.id %}" style="margin:0">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="ability">
+                <input type="hidden" name="ability" value="{{ a.code }}">
+
+                <button class="choice" type="submit">
+                  <div class="row">
+                    <div class="skill-icon">
+                      {% if a.image %}
+                        <img src="{{ a.image.url }}" alt="{{ a.name }}">
+                      {% else %}
+                        {{ a.name|slice:":2"|upper }}
+                      {% endif %}
+                    </div>
+                    <div class="meta2">
+                      <strong>{{ a.slot }} — {{ a.name }}</strong>
+                      <small>#{{ a.code }}</small>
+                    </div>
+                  </div>
+
+                  <div style="font-size:11px; color: var(--muted);">Cooldown: <b style="color:var(--text)">{{ a.cooldown }}</b></div>
+                  <span class="cd">Usar</span>
+                </button>
+              </form>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+
+      <div id="panelSpells" style="display:none;">
+        {% if match.status != "running" %}
+          <div class="hint"><div class="i">i</div><div>Partida encerrada — feitiços desativados.</div></div>
+        {% else %}
+          <div class="hint" style="margin-top:0;">
+            <div class="i">i</div>
+            <div>Mana atual: <b style="color:var(--text)">{{ s.player.mana }}</b>. (Sem mana = desativado)</div>
+          </div>
+
+          <div class="spell-grid" style="margin-top:10px;">
+            {% for sp in spells %}
+              {% if s.player.mana < sp.mana_cost %}
+                <button class="spell-btn spell-disabled" type="button" disabled
+                        title="Sem mana (precisa de {{ sp.mana_cost }})">
+                  <div class="spell-icon">
+                    {% if sp.image %}
+                      <img src="{{ sp.image.url }}" alt="{{ sp.name }}">
+                    {% else %}
+                      ✦
+                    {% endif %}
+                  </div>
+
+                  <div class="spell-info">
+                    <strong>{{ sp.name }}</strong>
+                    <small>#{{ sp.code }}</small>
+                  </div>
+
+                  <span class="mana-pill">{{ sp.mana_cost }} mana</span>
+                </button>
+              {% else %}
+                <form method="post" action="{% url 'play_turn' match.id %}" style="margin:0">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="spell">
+                  <input type="hidden" name="spell" value="{{ sp.code }}">
+
+                  <button class="spell-btn" type="submit" title="{{ sp.description|default:sp.name }}">
+                    <div class="spell-icon">
+                      {% if sp.image %}
+                        <img src="{{ sp.image.url }}" alt="{{ sp.name }}">
+                      {% else %}
+                        ✦
+                      {% endif %}
+                    </div>
+
+                    <div class="spell-info">
+                      <strong>{{ sp.name }}</strong>
+                      <small>#{{ sp.code }}</small>
+                    </div>
+
+                    <span class="mana-pill">{{ sp.mana_cost }} mana</span>
+                  </button>
+                </form>
+              {% endif %}
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </aside>
+
+  <div class="wrap">
+    <div class="topbar">
+      <div class="title">
+        <h1>Batalha</h1>
+        <div class="sub">
+          <span class="pill">
+            {% if match.status == "running" %}
+              <span class="dot ok"></span> Em andamento
+            {% else %}
+              <span class="dot end"></span> Encerrada
+            {% endif %}
+          </span>
+
+          <span class="pill">Turno <b style="color:var(--text)">{{ s.turn }}</b></span>
+          <span class="pill">Mapa: <b style="color:var(--text)">{{ s.map.effect }}</b></span>
+          <span class="pill">Troca em <b style="color:var(--text)">{{ s.map.turns_to_change }}</b> turnos</span>
+        </div>
+      </div>
+
+      <div class="actions">
+        <a class="btn" href="{% url 'home' %}">Voltar</a>
+        <form method="post" action="{% url 'abandon_match' match.id %}" style="margin:0">
+          {% csrf_token %}
+          <button class="btn danger" type="submit">Abandonar</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="main">
+
+        <div class="card">
+          <div class="card-h">
+            <h2>Arena</h2>
+            <div class="small">
+              <span class="pill">Player: <b style="color:var(--text)">{{ loadout.character.name }}</b></span>
+              <span class="pill">Bot: <b style="color:var(--text)">Inimigo</b></span>
+            </div>
+          </div>
+
+          <div class="battle">
+            <div class="combatants">
+              <!-- PLAYER -->
+              <div class="fighter" id="playerFighter">
+                <div class="avatar">
+                  {% if loadout.character.image %}
+                    <img src="{{ loadout.character.image.url }}" alt="{{ loadout.character.name }}">
+                  {% else %}
+                    {{ loadout.character.name|slice:":2" }}
+                  {% endif %}
+                </div>
+
+                <div class="meta">
+                  <div class="name">
+                    <strong>{{ loadout.character.name }}</strong>
+                    <span>Você</span>
+                  </div>
+
+                  <div class="bars">
+                    <!-- ✅ HP (com max via JS) -->
+                    <div>
+                      <div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);margin-bottom:6px;">
+                        <span>HP</span>
+                        <span>
+                          <b style="color:var(--text)">{{ s.player.hp }}</b>
+                          <span style="color:var(--muted)">/ {{ s.player.base_hp|default:"?" }}</span>
+                        </span>
+                      </div>
+                      <div class="bar">
+                        <div class="fill hp"
+                             data-bar="hp"
+                             data-cur="{{ s.player.hp }}"
+                             data-max="{{ s.player.base_hp|default:s.player.hp }}"></div>
+                      </div>
+                    </div>
+
+                    <!-- ✅ MANA (com max via JS) -->
+                    <div>
+                      <div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);margin-bottom:6px;">
+                        <span>Mana</span>
+                        <span>
+                          <b style="color:var(--text)">{{ s.player.mana }}</b>
+                          <span style="color:var(--muted)">/ {{ s.player.base_mana|default:"?" }}</span>
+                        </span>
+                      </div>
+                      <div class="bar">
+                        <div class="fill mana"
+                             data-bar="mana"
+                             data-cur="{{ s.player.mana }}"
+                             data-max="{{ s.player.base_mana|default:s.player.mana }}"></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="stats">
+                    <span class="stat">ATK <b>{{ s.player.atk }}</b></span>
+                    <span class="stat">DEF <b>{{ s.player.def }}</b></span>
+                    <span class="stat">Buffs <b>{{ s.player.buffs|length }}</b></span>
+                    <span class="stat">CD <b>{{ s.player.cooldowns|length }}</b></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- BOT -->
+              <div class="fighter" id="botFighter">
+                <div class="avatar">BOT</div>
+
+                <div class="meta">
+                  <div class="name">
+                    <strong>Inimigo</strong>
+                    <span>IA</span>
+                  </div>
+
+                  <div class="bars">
+                    <!-- ✅ HP BOT -->
+                    <div>
+                      <div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);margin-bottom:6px;">
+                        <span>HP</span>
+                        <span>
+                          <b style="color:var(--text)">{{ s.bot.hp }}</b>
+                          <span style="color:var(--muted)">/ {{ s.bot.base_hp|default:"?" }}</span>
+                        </span>
+                      </div>
+                      <div class="bar">
+                        <div class="fill hp"
+                             data-bar="hp"
+                             data-cur="{{ s.bot.hp }}"
+                             data-max="{{ s.bot.base_hp|default:s.bot.hp }}"></div>
+                      </div>
+                    </div>
+
+                    <!-- ✅ MANA BOT -->
+                    <div>
+                      <div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);margin-bottom:6px;">
+                        <span>Mana</span>
+                        <span>
+                          <b style="color:var(--text)">{{ s.bot.mana }}</b>
+                          <span style="color:var(--muted)">/ {{ s.bot.base_mana|default:"?" }}</span>
+                        </span>
+                      </div>
+                      <div class="bar">
+                        <div class="fill mana"
+                             data-bar="mana"
+                             data-cur="{{ s.bot.mana }}"
+                             data-max="{{ s.bot.base_mana|default:s.bot.mana }}"></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="stats">
+                    <span class="stat">ATK <b>{{ s.bot.atk }}</b></span>
+                    <span class="stat">DEF <b>{{ s.bot.def }}</b></span>
+                    <span class="stat">Buffs <b>{{ s.bot.buffs|length }}</b></span>
+                    <span class="stat">CD <b>{{ s.bot.cooldowns|length }}</b></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="hint">
+              <div class="i">☰</div>
+              <div>Use o botão lateral para abrir <b>Habilidades</b> e <b>Feitiços</b> sem tirar espaço da arena.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h">
+            <h2>Log</h2>
+            <div class="small">
+              <span class="pill">Eventos: <b style="color:var(--text)">{{ s.log|length }}</b></span>
+            </div>
+          </div>
+          <div style="padding:12px 12px 14px;">
+            <div class="logbox" id="logbox">
+              {% for line in s.log %}
+                <div class="logline">{{ line }}</div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ✅ Atualiza as barras usando cur/max (sem filtro Django)
+    (function syncBars(){
+      const fills = document.querySelectorAll(".fill[data-cur][data-max]");
+      fills.forEach(el => {
+        const cur = Number(el.dataset.cur ?? 0);
+        const max = Math.max(1, Number(el.dataset.max ?? 1));
+        const pct = Math.max(0, Math.min(100, (cur / max) * 100));
+        el.style.width = pct.toFixed(1) + "%";
+      });
+    })();
+
+    const box = document.getElementById("logbox");
+    if (box) box.scrollTop = box.scrollHeight;
+
+    const openBtn = document.getElementById("openDrawer");
+    const closeBtn = document.getElementById("closeDrawer");
+    const overlay = document.getElementById("drawerOverlay");
+
+    function openDrawer(){ document.body.classList.add("drawer-open"); }
+    function closeDrawer(){ document.body.classList.remove("drawer-open"); }
+
+    openBtn?.addEventListener("click", openDrawer);
+    closeBtn?.addEventListener("click", closeDrawer);
+    overlay?.addEventListener("click", closeDrawer);
+
+    const tabAbilities = document.getElementById("tabAbilities");
+    const tabSpells = document.getElementById("tabSpells");
+    const panelAbilities = document.getElementById("panelAbilities");
+    const panelSpells = document.getElementById("panelSpells");
+
+    function showAbilities(){
+      tabAbilities?.classList.add("active");
+      tabSpells?.classList.remove("active");
+      if (panelAbilities) panelAbilities.style.display = "block";
+      if (panelSpells) panelSpells.style.display = "none";
+    }
+    function showSpells(){
+      tabSpells?.classList.add("active");
+      tabAbilities?.classList.remove("active");
+      if (panelSpells) panelSpells.style.display = "block";
+      if (panelAbilities) panelAbilities.style.display = "none";
+    }
+
+    tabAbilities?.addEventListener("click", showAbilities);
+    tabSpells?.addEventListener("click", showSpells);
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeDrawer();
+    });
+
+    // ===== CROSSFADE DO BACKGROUND POR MAPA + CINEMATIC ZOOM =====
+    (function () {
+      const body = document.body;
+
+      const currentClass = [...body.classList].find(c => c.startsWith("map-")) || "map-";
+      const currentMap = currentClass.replace("map-", "") || "default";
+      const prevMap = localStorage.getItem("prev_map_effect") || "default";
+
+      const IMG = {
+        default: "{% static 'img/bg/map-medieval.png' %}",
+        lifesteal_10: "{% static 'img/bg/map-lifesteal.png' %}",
+        regen_field: "{% static 'img/bg/map-regen.png' %}",
+        arcane_tax: "{% static 'img/bg/map-arcane.png' %}",
+        fragile_armor: "{% static 'img/bg/map-fragile_armor.png' %}",
+      };
+
+      const OVER = {
+        default: "linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,.70))",
+        lifesteal_10:
+          "radial-gradient(900px 520px at 20% 20%, rgba(248,113,113,.22), transparent 60%)," +
+          "linear-gradient(rgba(0,0,0,.62), rgba(0,0,0,.78))",
+        regen_field:
+          "radial-gradient(900px 520px at 20% 20%, rgba(110,231,183,.20), transparent 60%)," +
+          "linear-gradient(rgba(0,0,0,.58), rgba(0,0,0,.76))",
+        arcane_tax:
+          "radial-gradient(900px 520px at 20% 20%, rgba(96,165,250,.22), transparent 60%)," +
+          "linear-gradient(rgba(0,0,0,.60), rgba(0,0,0,.78))",
+        fragile_armor:
+          "radial-gradient(900px 520px at 20% 20%, rgba(251,191,36,.18), transparent 60%)," +
+          "linear-gradient(rgba(0,0,0,.60), rgba(0,0,0,.80))",
+      };
+
+      const curImg = IMG[currentMap] || IMG.default;
+      const prevImg = IMG[prevMap] || IMG.default;
+
+      const curOver = OVER[currentMap] || OVER.default;
+      const prevOver = OVER[prevMap] || OVER.default;
+
+      const curLayer = `${curOver}, url("${curImg}")`;
+      const prevLayer = `${prevOver}, url("${prevImg}")`;
+
+      body.style.setProperty("--bg_cur", curLayer);
+
+      if (prevMap !== currentMap) {
+        body.style.setProperty("--bg_prev", prevLayer);
+        body.style.setProperty("--prev_opacity", "1");
+        body.classList.add("bg-zoom");
+
+        requestAnimationFrame(() => {
+          setTimeout(() => body.style.setProperty("--prev_opacity", "0"), 30);
+        });
+
+        setTimeout(() => {
+          body.style.removeProperty("--bg_prev");
+          body.classList.remove("bg-zoom");
+        }, 900);
+      }
+
+      localStorage.setItem("prev_map_effect", currentMap);
+    })();
+
+    // ===== Hit feedback baseado no último log (dano/cura/crit) =====
+    (function () {
+      const logBox = document.getElementById("logbox");
+      const player = document.getElementById("playerFighter");
+      const bot = document.getElementById("botFighter");
+      if (!logBox || !player || !bot) return;
+
+      const lines = logBox.querySelectorAll(".logline");
+      if (!lines.length) return;
+      const last = (lines[lines.length - 1].textContent || "").trim();
+      const lower = last.toLowerCase();
+
+      const isCrit = lower.includes("crítico") || lower.includes("critico") || lower.includes("crit");
+      const isArcane = lower.includes("arcano");
+
+      function resetFx(el){
+        el.classList.remove("hit","heal","hit-player","hit-bot","arcane","crit");
+        void el.offsetWidth;
+      }
+
+      function dmg(el, who){
+        resetFx(el);
+        el.classList.add("hit", who);
+        if (isArcane) el.classList.add("arcane");
+        if (isCrit) el.classList.add("crit");
+        setTimeout(() => resetFx(el), 900);
+      }
+
+      function heal(el){
+        resetFx(el);
+        el.classList.add("heal");
+        setTimeout(() => resetFx(el), 700);
+      }
+
+      const botHitPlayer = last.includes("Bot atacou") && last.includes("causou");
+      const youHitBot = last.includes("Você usou") && last.includes("causou");
+      const spellHitBot = last.includes("Feitiço:") && last.includes("causou");
+
+      const hasHealWord =
+        lower.includes("curou") ||
+        lower.includes("cura") ||
+        lower.includes("restaur") ||
+        lower.includes("regener") ||
+        /\+\s*\d+\s*hp/.test(lower);
+
+      const mapHealsBoth = lower.includes("campo de regeneração") && lower.includes("para ambos");
+      const drainLifeHealsPlayer = lower.includes("drenar vida") && lower.includes("curou");
+
+      if (botHitPlayer) { dmg(player, "hit-player"); return; }
+      if (youHitBot || spellHitBot) {
+        dmg(bot, "hit-bot");
+        if (drainLifeHealsPlayer) setTimeout(() => heal(player), 120);
+        return;
+      }
+      if (mapHealsBoth) { heal(player); setTimeout(() => heal(bot), 80); return; }
+
+      if (hasHealWord) {
+        if (lower.includes("bot") && (lower.includes("curou") || lower.includes("regener"))) heal(bot);
+        else heal(player);
+      }
+    })();
+  </script>
+
+</body>
+{% endwith %}
+</html>

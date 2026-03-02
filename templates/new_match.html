@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Nova Partida - BattleX{% endblock %}
+{% block css %}
+<link rel="stylesheet" href="{% static 'css/cards.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<section class="card-panel" >
+  <div class="h1">Escolha seu Champion</div>
+  <div class="sub">Passe o mouse no card pra revelar detalhes. Depois monte sua build com <b>10 feitiços</b>.</div>
+
+  {% if error %}
+    <div style="margin-top:14px" class="toast">{{ error }}</div>
+  {% endif %}
+</section>
+
+<div style="height:16px"></div>
+
+<form method="post" class="card-panel">
+  {% csrf_token %}
+
+  <div class="h1" style="font-size:18px">1) Personagem</div>
+  <div class="sub">Clique em “Selecionar” em um personagem. Você vai ver qual ficou marcado.</div>
+
+  <div style="height:18px"></div>
+
+  <div class="grid">
+    {% for c in characters %}
+      <div class="cardx">
+        <div class="lines"></div>
+
+        <div class="imgBx">
+          {% if c.image %}
+            <img src="{{ c.image.url }}" alt="{{ c.name }}">
+          {% else %}
+            <img src="https://picsum.photos/500/500" alt="{{ c.name }}">
+          {% endif %}
+        </div>
+
+        <div class="content">
+          <div class="details">
+            <div class="title">{{ c.name }}</div>
+            <span class="subtitle">Carta • RPG</span>
+
+            <div class="stats">
+              <div class="stat"><b>{{ c.base_hp }}</b><span>HP</span></div>
+              <div class="stat"><b>{{ c.base_atk }}</b><span>ATK</span></div>
+              <div class="stat"><b>{{ c.base_def }}</b><span>DEF</span></div>
+              <div class="stat"><b>{{ c.base_mana }}</b><span>MANA</span></div>
+            </div>
+
+            <div class="actions">
+              <button type="button" onclick="selectCharacter('{{ c.id }}','{{ c.name|escapejs }}')">Selecionar</button>
+              <button type="button" class="alt" onclick="previewCharacter('{{ c.name|escapejs }}')">Preview</button>
+            </div>
+
+            <div class="hint" id="hint-{{c.id}}">Nenhum selecionado</div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <input type="hidden" name="character" id="characterInput" required>
+
+  <div style="height:18px"></div>
+
+  <div class="h1" style="font-size:18px">2) Build (Escolha 10 feitiços)</div>
+  <div class="sub">A build é sua “sinergia”. Feitiços condicionais brilham em mapas certos.</div>
+
+  <div style="height:12px"></div>
+
+  <div style="
+    display:grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap:10px;
+  " class="spellGrid">
+    {% for s in spells %}
+      <label style="
+        display:flex; gap:10px; align-items:flex-start;
+        padding:12px; border-radius:14px;
+        background:rgba(255,255,255,.04);
+        border:1px solid rgba(255,255,255,.10);
+        cursor:pointer;
+      ">
+        <input type="checkbox" name="spells" value="{{ s.id }}" class="spellCheck" style="margin-top:4px; transform:scale(1.1);">
+        <div>
+          <div style="font-weight:900; letter-spacing:.2px">{{ s.name }}</div>
+          <div style="color:rgba(233,238,252,.75); font-size:12px; margin-top:2px">{{ s.description }}</div>
+          <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap">
+            <span class="pill">Mana {{ s.mana_cost }}</span>
+            <span class="pill">Dur {{ s.duration }}</span>
+            <span class="pill">{{ s.condition }}</span>
+          </div>
+        </div>
+      </label>
+    {% endfor %}
+  </div>
+
+  <div style="height:14px"></div>
+
+  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+    <button class="btn" type="submit">Iniciar Partida</button>
+    <span class="pill" id="spellCounter">0 / 10</span>
+    <span class="pill" id="charCounter">Nenhum personagem</span>
+  </div>
+</form>
+
+{% endblock %}
+
+{% block js %}
+<script>
+  const charInput = document.getElementById("characterInput");
+  const charCounter = document.getElementById("charCounter");
+
+  function selectCharacter(id, name){
+    charInput.value = id;
+    charCounter.textContent = "Selecionado: " + name;
+  }
+  function previewCharacter(name){
+    alert("Preview: " + name + "\\n(Depois a gente faz modal bonitão)");
+  }
+
+  const checks = document.querySelectorAll(".spellCheck");
+  const spellCounter = document.getElementById("spellCounter");
+
+  function updateSpellCount(){
+    const selected = document.querySelectorAll(".spellCheck:checked").length;
+    spellCounter.textContent = selected + " / 10";
+
+    // trava para não passar de 10 (UX)
+    checks.forEach(ch => {
+      if(!ch.checked){
+        ch.disabled = selected >= 10;
+        ch.parentElement.style.opacity = (selected >= 10) ? .7 : 1;
+      }
+    });
+  }
+  checks.forEach(ch => ch.addEventListener("change", updateSpellCount));
+  updateSpellCount();
+</script>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}BattleX{% endblock %}</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@200;300;400;600;800;900&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="{% static 'css/ui.css' %}">
+  {% block css %}{% endblock %}
+</head>
+<body>
+{% block header %}
+  <header class="topbar">
+    <a class="brand" href="/">⚔️ BattleX</a>
+
+    <nav class="nav">
+      {% if user.is_authenticated %}
+        <span class="pill">👤 {{ user.username }}</span>
+        <a class="btn ghost" href="/new/">Nova partida</a>
+        <a class="btn ghost" href="/accounts/logout/">Sair</a>
+      {% else %}
+        <a class="btn" href="/accounts/login/">Entrar</a>
+      {% endif %}
+    </nav>
+  </header>
+{% endblock header %}
+  <main class="page">
+    {% if messages %}
+      <div class="toast-wrap">
+        {% for m in messages %}
+          <div class="toast">{{ m }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  {% block js %}{% endblock %}
+</body>
+</html>
